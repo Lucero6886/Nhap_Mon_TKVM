@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kế hoạch triển khai - Nhập môn Thiết kế Vi mạch Tích hợp</title>
+    
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Cấu hình Tailwind Custom Colors -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        phenikaa: {
+                            blue: '#0A192F', // Màu xanh navy chủ đạo
+                            teal: '#00ADB5', // Màu nhấn
+                            light: '#F8F9FA',
+                            accent: '#F59E0B' // Vàng cam cho chú ý
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden; /* Ngăn cuộn trang để làm slide presentation */
+            background-color: #050b14;
+            color: #F8F9FA;
+        }
+
+        /* Container cố định tỷ lệ 16:9 */
+        #presentation-container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            overflow: hidden; /* Ngăn cuộn ở container ngoài cùng */
+        }
+
+        .slide-wrapper {
+            width: 1280px; /* Kích thước logic cố định (Chuẩn 16:9 HD) */
+            height: 720px;
+            background-color: #ffffff;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            transform-origin: center center; /* Neo trung tâm để thu phóng toàn bộ */
+        }
+
+        /* Slide Transitions */
+        .slide {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.6s ease-in-out, transform 0.6s ease-in-out;
+            transform: scale(0.98);
+            background-color: #ffffff;
+            color: #0A192F;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .slide.active {
+            opacity: 1;
+            visibility: visible;
+            transform: scale(1);
+            z-index: 10;
+        }
+
+        /* Header & Footer Slide chung */
+        .slide-header {
+            padding: 2.5rem 4rem 1rem 4rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .slide-title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #0A192F;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .slide-title i {
+            color: #00ADB5;
+        }
+
+        .slide-content {
+            flex-grow: 1;
+            padding: 2rem 4rem;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .slide-footer {
+            height: 50px;
+            background-color: #0A192F;
+            color: #cbd5e1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 2rem;
+            font-size: 0.85rem;
+            z-index: 20;
+        }
+
+        /* Cover Slide Đặc biệt */
+        .slide-cover {
+            background-image: linear-gradient(135deg, #0A192F 0%, #112240 100%);
+            color: white;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 4rem;
+        }
+
+        .slide-cover .logo-placeholder {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #00ADB5;
+            letter-spacing: 2px;
+            margin-bottom: 2rem;
+            text-transform: uppercase;
+        }
+
+        /* Khối Sơ đồ (Block Diagrams) trực quan */
+        .diagram-container {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            padding: 2rem;
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.02);
+        }
+
+        .node {
+            background: white;
+            border: 2px solid #00ADB5;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+            font-weight: 600;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            position: relative;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .node:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0,173,181,0.3);
+        }
+
+        .node.highlight { background: #00ADB5; color: white; }
+        .node.accent { border-color: #F59E0B; }
+
+        /* Speaker Notes Panel Overlay */
+        #notes-panel {
+            position: absolute;
+            bottom: 50px; /* Trên footer */
+            left: 0;
+            width: 100%;
+            max-height: 50%; /* Tránh tràn màn hình khi ghi chú quá dài */
+            overflow-y: auto;
+            background: rgba(255, 251, 235, 0.95); /* Vàng nhạt */
+            color: #1e293b;
+            padding: 1.5rem 4rem;
+            border-top: 4px solid #F59E0B;
+            font-size: 1.25rem;
+            line-height: 1.6;
+            transform: translateY(100%);
+            opacity: 0;
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease;
+            z-index: 50;
+            box-shadow: 0 -10px 25px rgba(0,0,0,0.1);
+        }
+
+        #notes-panel.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        /* Controls UI */
+        .controls-overlay {
+            position: absolute;
+            bottom: 60px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 60;
+        }
+
+        .btn-control {
+            background: rgba(10, 25, 47, 0.8);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.2);
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-control:hover { background: #00ADB5; transform: scale(1.1); }
+
+        /* Tiện ích Layout */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; }
+        
+        .card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            height: 100%;
+        }
+
+        .styled-list li {
+            margin-bottom: 1rem;
+            padding-left: 2rem;
+            position: relative;
+            font-size: 1.125rem;
+            color: #334155;
+        }
+        .styled-list li i {
+            position: absolute;
+            left: 0;
+            top: 0.25rem;
+            color: #00ADB5;
+        }
+
+        /* Animations */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .slide.active .animate-fade-in { animation: fadeIn 0.8s ease forwards; opacity: 0; }
+        .slide.active .delay-1 { animation-delay: 0.2s; }
+        .slide.active .delay-2 { animation-delay: 0.4s; }
+        .slide.active .delay-3 { animation-delay: 0.6s; }
+    </style>
+</head>
+<body>
+
+<div id="presentation-container">
+    <div class="slide-wrapper" id="slide-wrapper">
+
+        <!-- ================= SLIDE 1: COVER ================= -->
+        <section class="slide slide-cover active" data-notes="Kính chào quý vị lãnh đạo Khoa, các thầy cô trong Hội đồng khoa học và quý giảng viên. Hôm nay tôi - Đinh Văn Nam, xin phép trình bày kế hoạch triển khai và chuẩn hóa phương pháp giảng dạy cho học phần 'Nhập môn Thiết kế Vi mạch Tích hợp'. Kế hoạch này hướng tới việc giúp sinh viên tự học và tiếp cận chuẩn công nghiệp ngay từ đầu.">
+            <div class="logo-placeholder animate-fade-in">Khoa Điện-Điện Tử | Trường Kỹ Thuật Phenikaa</div>
+            
+            <h1 class="text-6xl font-bold text-white mb-6 animate-fade-in delay-1 leading-tight">
+                KẾ HOẠCH TRIỂN KHAI HỌC PHẦN<br>
+                <span class="text-phenikaa-teal text-5xl">Nhập môn Thiết kế Vi mạch Tích hợp</span>
+            </h1>
+            
+            <div class="inline-block bg-white/10 px-6 py-2 rounded-full border border-white/20 text-xl font-medium mb-12 animate-fade-in delay-2">
+                Mã học phần: <span class="text-phenikaa-teal font-bold">EEE703128</span>
+            </div>
+
+            <div class="flex justify-center items-center gap-4 text-lg text-slate-300 font-medium w-full max-w-4xl mx-auto bg-black/20 p-6 rounded-2xl animate-fade-in delay-3">
+                <div class="flex flex-col items-center"><i class="fa-solid fa-microchip text-phenikaa-teal text-3xl mb-2"></i><span>IC/CMOS Awareness</span></div>
+                <i class="fa-solid fa-chevron-right text-slate-500"></i>
+                <div class="flex flex-col items-center"><i class="fa-solid fa-network-wired text-phenikaa-teal text-3xl mb-2"></i><span>Front-End Flow</span></div>
+                <i class="fa-solid fa-chevron-right text-slate-500"></i>
+                <div class="flex flex-col items-center"><i class="fa-solid fa-cubes text-phenikaa-teal text-3xl mb-2"></i><span>Artifact-Based</span></div>
+                <i class="fa-solid fa-chevron-right text-slate-500"></i>
+                <div class="flex flex-col items-center"><i class="fa-solid fa-laptop-code text-phenikaa-teal text-3xl mb-2"></i><span>Laptop Practice</span></div>
+            </div>
+            
+            <div class="absolute bottom-10 left-0 w-full text-center text-slate-400">
+                Giảng viên đề xuất: <strong class="text-white">ThS. Đinh Văn Nam</strong>
+            </div>
+        </section>
+
+        <!-- ================= SLIDE 2: BỐI CẢNH ================= -->
+        <section class="slide" data-notes="Thực trạng giảng dạy vi mạch hiện nay gặp một số điểm nghẽn. Sinh viên viết code Verilog, mô phỏng ra sóng xanh đỏ là nghĩ mình đã 'thiết kế' xong. Các em chưa thấy được sự liên kết giữa Code, Synthesis và Timing. Hậu quả là các em khó tự học sâu hơn và bị hẫng kiến thức khi đi phỏng vấn thực tập.">
+            <header class="slide-header">
+                <h2 class="slide-title"><i class="fa-solid fa-magnifying-glass-chart"></i> Bối cảnh & Vấn đề thực tiễn</h2>
+            </header>
+            <div class="slide-content grid-2 items-center">
+                <div class="animate-fade-in">
+                    <p class="text-xl text-slate-600 mb-6 font-medium">Những "điểm nghẽn" trong quá trình tự học và thực hành của sinh viên hiện nay:</p>
+                    <ul class="styled-list">
+                        <li><i class="fa-solid fa-link-slash"></i> <strong>Kiến thức phân mảnh:</strong> Sinh viên học Verilog như học phần mềm (Software), chưa hình dung được toàn cảnh quy trình thiết kế IC (IC Design Flow).</li>
+                        <li><i class="fa-solid fa-circle-exclamation"></i> <strong>Nhầm lẫn mục tiêu cốt lõi:</strong> Thường mặc định "Chạy mô phỏng xong" (Simulation Pass) đồng nghĩa với việc thiết kế đã hoàn thành.</li>
+                        <li><i class="fa-solid fa-eye-low-vision"></i> <strong>Thiếu độ sâu & bằng chứng:</strong> Chưa hiểu thực sự waveform, netlist, hay timing report dùng để chứng minh điều gì với kỹ sư khác.</li>
+                    </ul>
+                </div>
+                <div class="diagram-container animate-fade-in delay-1 flex flex-col items-center gap-4">
+                    <h3 class="text-lg font-bold text-slate-700 mb-2">Góc nhìn sai lầm phổ biến</h3>
+                    <div class="node w-full border-red-400 bg-red-50 text-red-700">Code Verilog (RTL)</div>
+                    <i class="fa-solid fa-arrow-down text-2xl text-slate-300"></i>
+                    <div class="node w-full border-red-400 bg-red-50 text-red-700">Chạy Testbench thấy sóng</div>
+                    <i class="fa-solid fa-arrow-down text-2xl text-slate-300"></i>
+                    <div class="node w-full border-red-400 bg-red-50 text-red-700"><i class="fa-solid fa-flag-checkered"></i> "Em làm xong Chip rồi!"</div>
+                    <div class="mt-4 bg-yellow-100 text-yellow-800 p-3 rounded-lg text-sm font-medium border border-yellow-300 w-full text-center">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Thiếu vắng hoàn toàn khái niệm về Cổng Logic (Synthesis) và Thời gian (Timing).
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SLIDE 3: NGUYÊN TẮC ================= -->
+        <section class="slide" data-notes="Để giải quyết vấn đề trên, tôi đề xuất 4 nguyên tắc lõi. Chuyển dịch từ việc 'dạy sử dụng công cụ' sang 'dạy tư duy thiết kế'. Đặc biệt, phương pháp Artifact-based giúp sinh viên có mục tiêu trực quan để tự học, và việc thực hành ngay trên laptop cá nhân giúp gỡ bỏ rào cản về bản quyền phần mềm hay phòng lab.">
+            <header class="slide-header">
+                <h2 class="slide-title"><i class="fa-solid fa-compass-drafting"></i> 4 Nguyên tắc Thiết kế Học phần</h2>
+            </header>
+            <div class="slide-content">
+                <p class="text-xl text-center text-slate-600 mb-10 font-medium animate-fade-in">Xây dựng môi trường lý tưởng để sinh viên <strong>chủ động tự học và nắm bắt chuẩn công nghiệp</strong>.</p>
+                
+                <div class="grid-4 h-full">
+                    <div class="card flex flex-col items-center text-center animate-fade-in delay-1 hover:border-phenikaa-teal transition-colors">
+                        <div class="w-20 h-20 rounded-full bg-phenikaa-blue text-white flex items-center justify-center text-3xl mb-4 shadow-lg">
+                            <i class="fa-solid fa-brain"></i>
+                        </div>
+                        <h3 class="text-xl font-bold text-phenikaa-blue mb-3">Tư duy Thiết kế</h3>
+                        <p class="text-slate-600">Dạy tư duy giải quyết vấn đề bằng phần cứng (Hardware Mindset), không chỉ dạy cú pháp ngôn ngữ lập trình.</p>
+                    </div>
+                    
+                    <div class="card flex flex-col items-center text-center animate-fade-in delay-2 hover:border-phenikaa-teal transition-colors">
+                        <div class="w-20 h-20 rounded-full bg-phenikaa-teal text-white flex items-center justify-center text-3xl mb-4 shadow-lg">
+                            <i class="fa-solid fa-arrow-down-up-across-line"></i>
+                        </div>
+                        <h3 class="text-xl font-bold text-phenikaa-blue mb-3">Front-end Focus</h3>
+                        <p class="text-slate-600">Tập trung sắc bén vào luồng Digital Front-End để tạo nền tảng logic vững chắc trước khi tiến tới Layout.</p>
+                    </div>
+
+                    <div class="card flex flex-col items-center text-center animate-fade-in delay-3 hover:border-phenikaa-teal transition-colors">
+                        <div class="w-20 h-20 rounded-full bg-amber-500 text-white flex items-center justify-center text-3xl mb-4 shadow-lg">
+                            <i class="fa-solid fa-cubes"></i>
+                        </div>
+                        <h3 class="text-xl font-bold text-phenikaa-blue mb-3">Artifact-based</h3>
+                        <p class="text-slate-600">Học bằng sản phẩm. Dùng Netlist, Waveform, Report làm mục tiêu trực quan giúp sinh viên dễ tự đánh giá.</p>
+                    </div>
+
+                    <div class="card flex flex-col items-center text-center animate-fade-in delay-3 hover:border-phenikaa-teal transition-colors">
+                        <div class="w-20 h-20 rounded-full bg-emerald-500 text-white flex items-center justify-center text-3xl mb-4 shadow-lg">
+                            <i class="fa-solid fa-laptop-code"></i>
+                        </div>
+                        <h3 class="text-xl font-bold text-phenikaa-blue mb-3">Laptop Practice</h3>
+                        <p class="text-slate-600">Môi trường thực hành mã nguồn mở chạy trực tiếp trên laptop cá nhân. Học mọi lúc, mọi nơi, không kẹt License.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SLIDE 4: ĐỀ CƯƠNG ================= -->
+        <section class="slide" data-notes="Về mặt hành chính, kế hoạch này tuyệt đối tuân thủ khung đề cương Khoa đã ban hành về số tín chỉ và các mốc đánh giá. Sự thay đổi chỉ nằm ở 'phương pháp' triển khai. Tôi cũng xin mạnh dạn đề xuất Hội đồng cho phép chuyển cột B2 thành kiểm tra thực hành trực tiếp để chống đạo văn và đo lường đúng năng lực.">
+            <header class="slide-header">
+                <h2 class="slide-title"><i class="fa-solid fa-file-signature"></i> Tuân thủ & Phù hợp Đề cương hiện hành</h2>
+            </header>
+            <div class="slide-content grid-2 items-center">
+                <div class="animate-fade-in">
+                    <div class="bg-slate-50 rounded-xl p-6 border border-slate-200">
+                        <h3 class="text-xl font-bold text-phenikaa-blue mb-4 border-b pb-2">Khung Chương trình Gốc</h3>
+                        <ul class="styled-list">
+                            <li><i class="fa-solid fa-check text-green-500"></i> <strong>Thời lượng:</strong> Chuẩn 3 tín chỉ (45 tiết lý thuyết, 90 tiết tự học).</li>
+                            <li><i class="fa-solid fa-check text-green-500"></i> <strong>Đánh giá:</strong> Giữ nguyên các mốc (B1, B2, KTHP) nhưng <strong>chuyển KTHP sang hình thức Báo cáo & Trình bày Project</strong> thay cho thi viết/trắc nghiệm.</li>
+                            <li><i class="fa-solid fa-check text-green-500"></i> <strong>Bản chất:</strong> Đây là bản "Cẩm nang triển khai" tối ưu hóa phương pháp dạy & học, <strong>không</strong> sửa đổi nội dung cốt lõi của đề cương.</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="animate-fade-in delay-1">
+                    <div class="bg-phenikaa-blue text-white rounded-xl p-6 shadow-xl relative overflow-hidden">
+                        <div class="absolute -right-10 -top-10 text-9xl text-white/5"><i class="fa-solid fa-lightbulb"></i></div>
+                        <h3 class="text-xl font-bold text-phenikaa-teal mb-4 flex items-center gap-2">
+                            <i class="fa-solid fa-bullseye"></i> Đề xuất cải tiến (Xin ý kiến Hội đồng)
+                        </h3>
+                        <p class="text-lg leading-relaxed mb-4 text-slate-200">
+                            Để tăng tính thực tiễn và sinh viên có động lực tự học thực sự, kính đề xuất:
+                        </p>
+                        <div class="bg-white/10 p-4 rounded-lg border border-white/20">
+                            Chuyển đổi hình thức <strong>Cột điểm B2</strong> (thường là tiểu luận/thi giấy) thành dạng <strong class="text-phenikaa-teal">Technical Baseline Checkpoint</strong>. 
+                            <br><br>
+                            <span class="text-sm italic text-slate-300">* Sinh viên sẽ thực hành viết code và trích xuất report trực tiếp trên máy để bảo vệ tiến độ đồ án, ngăn chặn rủi ro copy code.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SLIDE 5: CHUẨN ĐẦU RA ================= -->
+        <section class="slide" data-notes="Thay vì các chuẩn đầu ra chung chung, tôi cụ thể hóa thành 4 'Năng lực quan sát được'. Sinh viên qua môn phải chứng minh được họ có thể tự viết spec, code RTL, tự test, tổng hợp ra cổng logic và đóng gói thành một mini-project chuyên nghiệp. Đây là bộ kỹ năng các công ty vi mạch đang tìm kiếm ở thực tập sinh.">
+            <header class="slide-header">
+                <h2 class="slide-title"><i class="fa-solid fa-crosshairs"></i> Chuẩn đầu ra triển khai (Năng lực quan sát được)</h2>
+            </header>
+            <div class="slide-content">
+                <p class="text-lg text-slate-600 mb-8 animate-fade-in">Định lượng năng lực của sinh viên thông qua các kỹ năng thực chiến cụ thể:</p>
+                
+                <div class="grid grid-cols-2 gap-6 h-full">
+                    <div class="flex items-center gap-6 bg-slate-50 p-6 rounded-xl border border-slate-200 animate-fade-in delay-1">
+                        <div class="text-6xl font-extrabold text-slate-200">01</div>
+                        <div>
+                            <h3 class="text-xl font-bold text-phenikaa-blue mb-2">Tư duy IC Flow & CMOS</h3>
+                            <p class="text-slate-600">Giải thích chính xác luồng thiết kế số và tư duy phần cứng dựa trên kiến trúc Standard-cell.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center gap-6 bg-slate-50 p-6 rounded-xl border border-slate-200 animate-fade-in delay-2">
+                        <div class="text-6xl font-extrabold text-slate-200">02</div>
+                        <div>
+                            <h3 class="text-xl font-bold text-phenikaa-blue mb-2">Thiết kế Đặc tả & RTL</h3>
+                            <p class="text-slate-600">Có năng lực tự phân tích yêu cầu, viết mini-specification và lập trình RTL code tuân thủ quy chuẩn (Coding Guidelines).</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-6 bg-slate-50 p-6 rounded-xl border border-slate-200 animate-fade-in delay-3">
+                        <div class="text-6xl font-extrabold text-slate-200">03</div>
+                        <div>
+                            <h3 class="text-xl font-bold text-phenikaa-blue mb-2">Kiểm chứng & Tổng hợp</h3>
+                            <p class="text-slate-600">Tự vận hành testbench, phân tích waveform, chạy lệnh Synthesis để xuất Netlist và đọc hiểu Timing Report (STA).</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-6 bg-slate-50 p-6 rounded-xl border border-phenikaa-teal bg-teal-50 animate-fade-in delay-3">
+                        <div class="text-6xl font-extrabold text-teal-200">04</div>
+                        <div>
+                            <h3 class="text-xl font-bold text-phenikaa-teal mb-2">Đóng gói Mini Project</h3>
+                            <p class="text-slate-700">Tổ chức thư mục chuyên nghiệp, viết tài liệu README, lập Ma trận yêu cầu (RTM) như môi trường doanh nghiệp.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SLIDE 6: SƠ ĐỒ FLOW (QUAN TRỌNG) ================= -->
+        <section class="slide" data-notes="Đây là xương sống kỹ thuật của toàn bộ 15 tuần học. Luồng đi từ Đặc tả (Spec) đến Báo cáo. Đặc biệt nhấn mạnh 3 'Bảo vật' (Artifacts) màu cam: Waveform từ Mô phỏng, Netlist từ Tổng hợp, và Timing Report từ STA. Sinh viên tự học bằng cách làm sao để tool sinh ra được 3 file này đúng chuẩn.">
+            <header class="slide-header">
+                <h2 class="slide-title"><i class="fa-solid fa-project-diagram"></i> Xương sống kỹ thuật (Front-End Flow)</h2>
+            </header>
+            <div class="slide-content flex flex-col justify-center">
+                
+                <div class="w-full relative py-12 animate-fade-in delay-1">
+                    <!-- Đường dẫn nối ngang -->
+                    <div class="absolute top-1/2 left-[5%] right-[5%] h-1 bg-slate-300 -translate-y-1/2 z-0"></div>
+                    
+                    <div class="flex justify-between relative z-10 w-full px-4">
+                        <!-- Cụm 1 -->
+                        <div class="flex flex-col items-center w-32 group">
+                            <div class="w-16 h-16 rounded-full bg-white border-4 border-slate-400 flex items-center justify-center font-bold text-slate-500 mb-3 shadow-md">1</div>
+                            <div class="text-center font-semibold text-slate-700">Specification</div>
+                        </div>
+                        
+                        <!-- Cụm 2 -->
+                        <div class="flex flex-col items-center w-32">
+                            <div class="w-16 h-16 rounded-full bg-white border-4 border-phenikaa-blue flex items-center justify-center font-bold text-phenikaa-blue mb-3 shadow-md">2</div>
+                            <div class="text-center font-semibold text-phenikaa-blue">RTL Code<br>& Testbench</div>
+                        </div>
+
+                        <!-- Cụm 3: Artifact 1 -->
+                        <div class="flex flex-col items-center w-40 relative">
+                            <div class="absolute -top-16 bg-amber-100 border border-amber-400 text-amber-800 text-xs py-1 px-3 rounded shadow-sm w-36 text-center animate-bounce">
+                                <i class="fa-solid fa-wave-square"></i> Waveform (VCD)
+                            </div>
+                            <div class="w-16 h-16 rounded-full bg-phenikaa-teal text-white flex items-center justify-center font-bold mb-3 shadow-lg ring-4 ring-teal-200">3</div>
+                            <div class="text-center font-bold text-phenikaa-teal">Func. Simulation</div>
+                        </div>
+
+                        <!-- Cụm 4: Artifact 2 -->
+                        <div class="flex flex-col items-center w-40 relative">
+                            <div class="absolute -top-16 bg-amber-100 border border-amber-400 text-amber-800 text-xs py-1 px-3 rounded shadow-sm w-36 text-center animate-bounce" style="animation-delay: 0.2s">
+                                <i class="fa-solid fa-sitemap"></i> Gate-level Netlist
+                            </div>
+                            <div class="w-16 h-16 rounded-full bg-phenikaa-teal text-white flex items-center justify-center font-bold mb-3 shadow-lg ring-4 ring-teal-200">4</div>
+                            <div class="text-center font-bold text-phenikaa-teal">Logic Synthesis</div>
+                        </div>
+
+                        <!-- Cụm 5: Artifact 3 -->
+                        <div class="flex flex-col items-center w-40 relative">
+                            <div class="absolute -top-16 bg-amber-100 border border-amber-400 text-amber-800 text-xs py-1 px-3 rounded shadow-sm w-36 text-center animate-bounce" style="animation-delay: 0.4s">
+                                <i class="fa-solid fa-clock"></i> Timing Report
+                            </div>
+                            <div class="w-16 h-16 rounded-full bg-phenikaa-teal text-white flex items-center justify-center font-bold mb-3 shadow-lg ring-4 ring-teal-200">5</div>
+                            <div class="text-center font-bold text-phenikaa-teal">STA & Constraint</div>
+                        </div>
+
+                        <!-- Cụm 6 -->
+                        <div class="flex flex-col items-center w-32">
+                            <div class="w-16 h-16 rounded-full bg-white border-4 border-slate-400 flex items-center justify-center font-bold text-slate-500 mb-3 shadow-md">6</div>
+                            <div class="text-center font-semibold text-slate-700">Tech Report</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-center mt-12 bg-slate-50 p-4 rounded-xl border border-slate-200 animate-fade-in delay-2">
+                    <p class="text-xl text-slate-700">
+                        Phương pháp luận cốt lõi: Mọi bài giảng và đồ án đều xoay quanh việc học cách tạo ra, đọc hiểu và tối ưu 
+                        <strong class="text-amber-600 border-b-2 border-amber-600 pb-1 mx-1">3 Core Artifacts</strong> này.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SLIDE 7: CẤU TRÚC 10 CHƯƠNG ================= -->
+        <section class="slide" data-notes="Nội dung 45 tiết lý thuyết được cấu trúc lại thành 10 chương thực chiến. Nửa đầu học kỳ, chúng ta trang bị nền tảng về CMOS và công cụ. Nửa sau, sinh viên dùng công cụ đó để giải quyết các bài toán kiến trúc thực sự như thiết kế Datapath, Pipeline, và xử lý vi phạm Timing.">
+            <header class="slide-header">
+                <h2 class="slide-title"><i class="fa-solid fa-book-open"></i> Cấu trúc Giáo trình (10 Chương)</h2>
+            </header>
+            <div class="slide-content">
+                <div class="overflow-hidden rounded-xl border border-slate-200 shadow-sm animate-fade-in">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-phenikaa-blue text-white">
+                                <th class="p-3 w-1/4 font-semibold text-lg border-b border-slate-600">Giai đoạn</th>
+                                <th class="p-3 w-[37.5%] font-semibold text-lg border-b border-slate-600">Phần 1: Nền tảng & Flow Tool</th>
+                                <th class="p-3 w-[37.5%] font-semibold text-lg border-b border-slate-600">Phần 2: Kiến trúc & Tối ưu</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-slate-700">
+                            <tr class="bg-white border-b border-slate-200 hover:bg-slate-50">
+                                <td class="p-3 font-bold text-phenikaa-teal"><i class="fa-solid fa-layer-group mr-2"></i> Kiến thức Cốt lõi</td>
+                                <td class="p-3">
+                                    <ul class="list-disc pl-5 space-y-1">
+                                        <li>Chương 1: IC Flow & Artifact Mindset</li>
+                                        <li>Chương 2: CMOS, Logic Gate, Standard Cell</li>
+                                    </ul>
+                                </td>
+                                <td class="p-3">
+                                    <ul class="list-disc pl-5 space-y-1">
+                                        <li>Chương 6: Datapath, Phép toán (RCA, CLA)</li>
+                                        <li>Chương 7: Mạch tuần tự, Pipeline, CDC cơ bản</li>
+                                    </ul>
+                                </td>
+                            </tr>
+                            <tr class="bg-slate-50 border-b border-slate-200 hover:bg-slate-100">
+                                <td class="p-3 font-bold text-phenikaa-teal"><i class="fa-solid fa-code mr-2"></i> Kỹ thuật Triển khai</td>
+                                <td class="p-3">
+                                    <ul class="list-disc pl-5 space-y-1">
+                                        <li>Chương 3: Từ Specification đến RTL</li>
+                                        <li>Chương 4: Testbench & Trích xuất Waveform</li>
+                                    </ul>
+                                </td>
+                                <td class="p-3">
+                                    <ul class="list-disc pl-5 space-y-1">
+                                        <li>Chương 8: Viết SDC Constraint & Sửa lỗi Timing (Setup/Hold)</li>
+                                    </ul>
+                                </td>
+                            </tr>
+                            <tr class="bg-white hover:bg-slate-50">
+                                <td class="p-3 font-bold text-phenikaa-teal"><i class="fa-solid fa-check-double mr-2"></i> Đánh giá & Hoàn thiện</td>
+                                <td class="p-3">
+                                    <ul class="list-disc pl-5 space-y-1">
+                                        <li>Chương 5: Logic Synthesis, Netlist & STA mức cơ bản</li>
+                                    </ul>
+                                </td>
+                                <td class="p-3">
+                                    <ul class="list-disc pl-5 space-y-1">
+                                        <li>Chương 9: Mini Project, Quản lý cấu hình</li>
+                                        <li>Chương 10: Debug, Regression, Viết Report</li>
+                                    </ul>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SLIDE 8: TIMELINE 15 TUẦN ================= -->
+        <section class="slide" data-notes="Timeline 15 tuần được chia làm 4 chặng. Điểm nhấn quan trọng là tuần 7, sau khi SV nắm được quy trình từ Code đến Synthesis, ta sẽ kiểm tra B1 và giao luôn Đồ án. Tuần 12 là checkpoint B2 để rà soát tiến độ, đảm bảo SV không để dồn việc đến cuối kỳ.">
+            <header class="slide-header">
+                <h2 class="slide-title"><i class="fa-regular fa-calendar-days"></i> Lộ trình thực thi 15 Tuần học</h2>
+            </header>
+            <div class="slide-content relative pt-10">
+                <!-- Timeline Line -->
+                <div class="absolute top-[85px] left-8 right-8 h-2 bg-slate-200 rounded-full z-0"></div>
+                
+                <div class="grid grid-cols-4 gap-6 relative z-10 animate-fade-in">
+                    <!-- Phase 1 -->
+                    <div class="relative">
+                        <div class="w-6 h-6 rounded-full bg-phenikaa-blue border-4 border-white shadow-md mx-auto mb-6"></div>
+                        <div class="bg-white border-t-4 border-phenikaa-blue rounded-lg p-5 shadow-md">
+                            <h4 class="font-bold text-phenikaa-blue text-lg mb-2">Tuần 1 - 4</h4>
+                            <div class="text-sm font-semibold text-slate-500 mb-3 uppercase tracking-wider">Foundation & Repr.</div>
+                            <p class="text-slate-600 text-sm">Xây dựng khái niệm IC Flow. Biến ý tưởng thành RTL. Học cách viết testbench và phân tích Waveform.</p>
+                        </div>
+                    </div>
+
+                    <!-- Phase 2 -->
+                    <div class="relative delay-1 animate-fade-in">
+                        <div class="w-6 h-6 rounded-full bg-phenikaa-teal border-4 border-white shadow-md mx-auto mb-6"></div>
+                        <div class="bg-white border-t-4 border-phenikaa-teal rounded-lg p-5 shadow-md">
+                            <h4 class="font-bold text-phenikaa-teal text-lg mb-2">Tuần 5 - 7</h4>
+                            <div class="text-sm font-semibold text-slate-500 mb-3 uppercase tracking-wider">Synthesis & Launch</div>
+                            <p class="text-slate-600 text-sm">Học tổng hợp Netlist và đọc STA cơ bản. <strong class="text-phenikaa-teal">Đánh giá B1</strong>. Công bố chủ đề Mini Project.</p>
+                        </div>
+                    </div>
+
+                    <!-- Phase 3 -->
+                    <div class="relative delay-2 animate-fade-in">
+                        <div class="w-6 h-6 rounded-full bg-amber-500 border-4 border-white shadow-md mx-auto mb-6"></div>
+                        <div class="bg-white border-t-4 border-amber-500 rounded-lg p-5 shadow-md">
+                            <h4 class="font-bold text-amber-600 text-lg mb-2">Tuần 8 - 11</h4>
+                            <div class="text-sm font-semibold text-slate-500 mb-3 uppercase tracking-wider">Architecture</div>
+                            <p class="text-slate-600 text-sm">Thiết kế nâng cao: Mạch tuần tự, Datapath, Pipeline. Nâng cao nhận thức về Clock Domain Crossing.</p>
+                        </div>
+                    </div>
+
+                    <!-- Phase 4 -->
+                    <div class="relative delay-3 animate-fade-in">
+                        <div class="w-6 h-6 rounded-full bg-rose-500 border-4 border-white shadow-md mx-auto mb-6"></div>
+                        <div class="bg-white border-t-4 border-rose-500 rounded-lg p-5 shadow-md">
+                            <h4 class="font-bold text-rose-600 text-lg mb-2">Tuần 12 - 15</h4>
+                            <div class="text-sm font-semibold text-slate-500 mb-3 uppercase tracking-wider">Constraint & Debug</div>
+                            <p class="text-slate-600 text-sm">Tối ưu Timing. <strong class="text-rose-500">Đánh giá B2 (Checkpoint)</strong>. Project Studio hỗ trợ debug và đóng gói Report.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SLIDE 9: PHƯƠNG PHÁP B-D-A ================= -->
+        <section class="slide" data-notes="Do môn học không có giờ thực hành Lab riêng biệt, tôi áp dụng mô hình B-D-A. Sinh viên chuẩn bị khái niệm ở nhà. Lên lớp GV giải thích bản chất vật lý và live-demo trên máy. Trọng tâm là 'Guided Practice': sinh viên mở laptop gõ lệnh theo GV ngay tại lớp. Về nhà làm bài tập tạo ra Artifact.">
+            <header class="slide-header">
+                <h2 class="slide-title"><i class="fa-solid fa-chalkboard-user"></i> Phương pháp Sư phạm: B-D-A (Tự học dẫn dắt)</h2>
+            </header>
+            <div class="slide-content">
+                <p class="text-lg text-slate-600 mb-8 animate-fade-in">Tối ưu hóa 45 tiết lý thuyết bằng cách tích hợp thực hành <strong>Guided Practice</strong> ngay tại lớp.</p>
+                
+                <div class="grid-3 h-full">
+                    <div class="card border-l-4 border-l-blue-500 animate-fade-in delay-1">
+                        <div class="flex items-center gap-3 mb-4 text-blue-600">
+                            <i class="fa-solid fa-book-reader text-2xl"></i>
+                            <h3 class="font-bold text-xl">BEFORE (Trước giờ)</h3>
+                        </div>
+                        <p class="text-sm text-slate-500 mb-4 font-medium uppercase tracking-wide">Sinh viên tự trang bị nền tảng</p>
+                        <ul class="list-disc pl-5 space-y-3 text-slate-700">
+                            <li>Đọc tài liệu định hướng (20-30 phút).</li>
+                            <li>Nắm bắt Sơ đồ khái niệm (Concept Map).</li>
+                            <li>Làm bài Quiz ngắn để lấy "vé" dự lớp sâu, đảm bảo lớp học đồng đều trình độ nền.</li>
+                        </ul>
+                    </div>
+
+                    <div class="card border-l-4 border-l-emerald-500 animate-fade-in delay-2 bg-emerald-50/30">
+                        <div class="flex items-center gap-3 mb-4 text-emerald-600">
+                            <i class="fa-solid fa-person-chalkboard text-2xl"></i>
+                            <h3 class="font-bold text-xl">DURING (Trên lớp)</h3>
+                        </div>
+                        <p class="text-sm text-slate-500 mb-4 font-medium uppercase tracking-wide">Giảng viên dẫn dắt & Demo</p>
+                        <ul class="list-disc pl-5 space-y-3 text-slate-700">
+                            <li>Dạy <strong>bản chất vật lý/logic</strong> của vấn đề.</li>
+                            <li>Live-demo quá trình tạo ra một Artifact mẫu.</li>
+                            <li class="font-bold text-emerald-700 bg-emerald-100 px-2 py-1 rounded">Guided Practice: SV thao tác trên laptop cá nhân ngay tại lớp để gỡ lỗi tức thì.</li>
+                        </ul>
+                    </div>
+
+                    <div class="card border-l-4 border-l-amber-500 animate-fade-in delay-3">
+                        <div class="flex items-center gap-3 mb-4 text-amber-600">
+                            <i class="fa-solid fa-keyboard text-2xl"></i>
+                            <h3 class="font-bold text-xl">AFTER (Sau giờ)</h3>
+                        </div>
+                        <p class="text-sm text-slate-500 mb-4 font-medium uppercase tracking-wide">Thực hành độc lập & Khẳng định</p>
+                        <ul class="list-disc pl-5 space-y-3 text-slate-700">
+                            <li>Tự hoàn thiện 1 Artifact trọn vẹn (vd: Mạch Cộng).</li>
+                            <li>Viết giải thích ngắn: "Artifact này chứng minh điều gì?".</li>
+                            <li>Nộp bài lên hệ thống theo Checklist QA định sẵn.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SLIDE 10: STUDENT KIT ================= -->
+        <section class="slide" data-notes="Yếu tố quyết định sự thành công cho việc tự học là công cụ. Chúng tôi đóng gói một 'Student Kit' dùng hoàn toàn phần mềm mã nguồn mở. Nó rất nhẹ, chạy thẳng trên Windows/Mac, không cần Board mạch FPGA. Đặc biệt, hệ thống 'Golden Repository' sẽ cung cấp sẵn file Makefile để khóa môi trường, sinh viên chỉ việc tập trung vào Code thiết kế thay vì loay hoay cài tool.">
+            <header class="slide-header">
+                <h2 class="slide-title"><i class="fa-solid fa-toolbox"></i> Student Kit & Tính khả thi kỹ thuật</h2>
+            </header>
+            <div class="slide-content grid-2 items-center">
+                <div class="animate-fade-in">
+                    <p class="text-xl font-medium text-slate-700 mb-6">Giải pháp loại bỏ rào cản phần mềm, trao quyền tự học cho sinh viên:</p>
+                    
+                    <div class="space-y-6">
+                        <div class="flex gap-4 items-start">
+                            <div class="w-12 h-12 rounded bg-blue-100 text-blue-600 flex items-center justify-center text-2xl shrink-0"><i class="fa-brands fa-osi"></i></div>
+                            <div>
+                                <h4 class="font-bold text-lg text-phenikaa-blue">Open-Source Toolchain</h4>
+                                <p class="text-slate-600">Sử dụng Icarus Verilog (Mô phỏng), GTKWave (Sóng), Yosys (Tổng hợp), OpenSTA (Timing). Nhẹ, miễn phí, chuẩn công nghiệp.</p>
+                            </div>
+                        </div>
+                        
+                        <div class="flex gap-4 items-start">
+                            <div class="w-12 h-12 rounded bg-teal-100 text-teal-600 flex items-center justify-center text-2xl shrink-0"><i class="fa-solid fa-laptop-code"></i></div>
+                            <div>
+                                <h4 class="font-bold text-lg text-phenikaa-blue">Personal Laptop Ready</h4>
+                                <p class="text-slate-600">Chạy mượt mà trên Windows (WSL), macOS hoặc Linux. Không đòi hỏi cấu hình cao, không cần phòng máy Lab chuyên dụng.</p>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4 items-start">
+                            <div class="w-12 h-12 rounded bg-amber-100 text-amber-600 flex items-center justify-center text-2xl shrink-0"><i class="fa-solid fa-vault"></i></div>
+                            <div>
+                                <h4 class="font-bold text-lg text-phenikaa-blue">Golden Repository (Kho lưu trữ chuẩn)</h4>
+                                <p class="text-slate-600">Giảng viên cung cấp sẵn thư mục mẫu tích hợp <code>Makefile</code> và thư viện Standard-cell giáo dục (Educational Liberty). Sinh viên gõ lệnh <code>make run</code> để tool tự chạy, chỉ tập trung vào tư duy thuật toán.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="diagram-container bg-phenikaa-blue text-white h-full flex flex-col justify-center animate-fade-in delay-1 border-0">
+                    <div class="text-center mb-6">
+                        <i class="fa-solid fa-terminal text-4xl text-phenikaa-teal mb-4"></i>
+                        <h3 class="text-2xl font-bold">Terminal Workflow Demo</h3>
+                        <p class="text-slate-400 mt-2">Đơn giản hóa tương tác với Tool</p>
+                    </div>
+                    
+                    <div class="bg-black/50 p-4 rounded-lg font-mono text-sm space-y-3 border border-slate-700 text-green-400">
+                        <div><span class="text-slate-400">$</span> make compile</div>
+                        <div class="text-slate-300">> Compiling RTL design... OK</div>
+                        
+                        <div><span class="text-slate-400">$</span> make sim</div>
+                        <div class="text-slate-300">> Running Testbench... Dumping VCD... OK</div>
+                        
+                        <div><span class="text-slate-400">$</span> make synth</div>
+                        <div class="text-slate-300">> Synthesizing with Yosys... Gates mapped. OK</div>
+                        <div class="text-amber-400">> Wrote: netlist.v, synth_report.txt</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SLIDE 11: ĐÁNH GIÁ & EVIDENCE ================= -->
+        <section class="slide" data-notes="Điểm số không phụ thuộc vào các bài học thuộc lòng. Hội đồng có thể thấy danh sách 10 loại 'Evidence' bên phải. Đặc biệt, KTHP sẽ được đổi mới hoàn toàn sang hình thức Báo cáo và Trình bày Project trước hội đồng. Sinh viên nộp bài phải đính kèm đủ các file log, netlist, timing report. Điều này tập cho các em thói quen làm việc có bằng chứng của kỹ sư thiết kế chuẩn mực.">
+            <header class="slide-header">
+                <h2 class="slide-title"><i class="fa-solid fa-scale-balanced"></i> Phương pháp Đánh giá & Bằng chứng (Evidence)</h2>
+            </header>
+            <div class="slide-content grid-2">
+                <div class="animate-fade-in flex flex-col gap-4">
+                    <div class="card border-l-4 border-l-slate-400 p-4">
+                        <div class="flex items-center gap-2 font-bold text-lg mb-1"><i class="fa-solid fa-tag text-slate-400"></i> Cột B1 (Giữa kỳ)</div>
+                        <p class="text-slate-600">Kiểm tra kiến thức IC flow, khả năng viết RTL, trích xuất Waveform, Netlist và đọc hiểu Timing cơ bản.</p>
+                    </div>
+                    
+                    <div class="card border-l-4 border-l-amber-500 p-4 bg-amber-50/30">
+                        <div class="flex items-center gap-2 font-bold text-lg mb-1"><i class="fa-solid fa-laptop-file text-amber-500"></i> Cột B2 (Baseline Checkpoint)</div>
+                        <p class="text-slate-600">Kiểm tra thực hành vấn đáp trực tiếp trên máy. Sinh viên live-code hoặc sửa bug để bảo vệ tính trung thực của Mini Project.</p>
+                    </div>
+                    
+                    <div class="card border-l-4 border-l-phenikaa-teal p-4">
+                        <div class="flex items-center gap-2 font-bold text-lg mb-1"><i class="fa-solid fa-presentation-screen text-phenikaa-teal"></i> Thi Cuối kỳ (KTHP)</div>
+                        <p class="text-slate-600">Thực hiện <strong>Báo cáo và Trình bày (Presentation)</strong> dựa trên kết quả Mini Project thay vì thi giấy, rèn kỹ năng bảo vệ kỹ thuật.</p>
+                    </div>
+                </div>
+                
+                <div class="bg-phenikaa-blue rounded-xl p-6 text-white shadow-lg animate-fade-in delay-1 relative overflow-hidden">
+                    <div class="absolute -right-5 -bottom-5 text-8xl text-white/5"><i class="fa-solid fa-folder-open"></i></div>
+                    <h3 class="text-xl font-bold text-phenikaa-teal mb-4 pb-2 border-b border-white/20">
+                        <i class="fa-solid fa-list-check"></i> Portfolio Evidence Yêu cầu (Đồ án)
+                    </h3>
+                    <p class="text-slate-300 text-sm mb-4">Sinh viên phải nộp đủ bộ hồ sơ kỹ thuật, không chỉ nộp file code:</p>
+                    
+                    <div class="grid grid-cols-2 gap-y-2 gap-x-2 font-mono text-sm text-green-300">
+                        <div class="flex items-center gap-2"><i class="fa-regular fa-square-check"></i> RTL Code (.v)</div>
+                        <div class="flex items-center gap-2"><i class="fa-regular fa-square-check"></i> SDC Constraints</div>
+                        <div class="flex items-center gap-2"><i class="fa-regular fa-square-check"></i> Testbench (.v)</div>
+                        <div class="flex items-center gap-2"><i class="fa-regular fa-square-check"></i> Timing Report (.rpt)</div>
+                        <div class="flex items-center gap-2"><i class="fa-regular fa-square-check"></i> VCD Waveform</div>
+                        <div class="flex items-center gap-2"><i class="fa-regular fa-square-check"></i> README / Makefile</div>
+                        <div class="flex items-center gap-2"><i class="fa-regular fa-square-check"></i> sim.log & synth.log</div>
+                        <div class="flex items-center gap-2"><i class="fa-regular fa-square-check"></i> RTM (Ma trận YC)</div>
+                        <div class="flex items-center gap-2"><i class="fa-regular fa-square-check"></i> Gate-Level Netlist</div>
+                        <div class="flex items-center gap-2"><i class="fa-regular fa-square-check"></i> Bug/Issue Report</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SLIDE 12: RANH GIỚI HỌC THUẬT ================= -->
+        <section class="slide" data-notes="Một điều tối quan trọng trong giáo dục là không được 'Overclaim' (nói quá). Chúng ta cần minh bạch với sinh viên: Đây là môn 'Nhập môn'. Không dạy sinh viên mang chip đi sản xuất thật (Tape-out). Không thay thế các môn học cao cấp như Layout hay Analog. Các con số Timing Report chỉ có ý nghĩa đào tạo tư duy, không phải để làm chip thương mại.">
+            <header class="slide-header">
+                <h2 class="slide-title"><i class="fa-solid fa-shield-halved"></i> Ranh giới Học thuật & Kiểm soát chất lượng</h2>
+            </header>
+            <div class="slide-content grid-2">
+                <div class="animate-fade-in">
+                    <h3 class="text-xl font-bold text-rose-600 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-ban"></i> Ranh giới "Không nói quá" (No Overclaim)
+                    </h3>
+                    <ul class="styled-list">
+                        <li><i class="fa-solid fa-xmark text-rose-500"></i> Không hứa hẹn sinh viên làm ra chip thực tế (Tape-out). Đây là mức độ logic, chưa phải Physical Sign-off thương mại.</li>
+                        <li><i class="fa-solid fa-xmark text-rose-500"></i> Không thay thế các môn chuyên sâu: Analog IC, Physical Design (Layout), UVM, DFT.</li>
+                        <li><i class="fa-solid fa-xmark text-rose-500"></i> Timing Report sinh ra có độ trễ mô phỏng dựa trên thư viện giáo dục (Educational Liberty), có giá trị xây dựng tư duy phân tích, không dùng để sản xuất.</li>
+                    </ul>
+                </div>
+                
+                <div class="animate-fade-in delay-1 bg-slate-50 border border-slate-200 rounded-xl p-6">
+                    <h3 class="text-xl font-bold text-emerald-600 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-microscope"></i> Biện pháp Kiểm soát Chất lượng (QA)
+                    </h3>
+                    <div class="space-y-4 text-slate-700">
+                        <div class="flex gap-3">
+                            <i class="fa-solid fa-spell-check text-emerald-500 mt-1"></i>
+                            <p><strong>Chuẩn hóa thuật ngữ (Glossary):</strong> Ban hành tài liệu định nghĩa rõ ràng các khái niệm chuyên ngành tiếng Anh ngay từ tuần 1 để tránh hiểu sai bản chất.</p>
+                        </div>
+                        <div class="flex gap-3">
+                            <i class="fa-solid fa-list-ol text-emerald-500 mt-1"></i>
+                            <p><strong>Rubric minh bạch:</strong> Tiêu chí chấm điểm đồ án được số hóa. Artifact sai = 0 điểm chức năng đó, không có "điểm vớt" cho code viết dài nhưng không chạy.</p>
+                        </div>
+                        <div class="flex gap-3">
+                            <i class="fa-solid fa-code-branch text-emerald-500 mt-1"></i>
+                            <p><strong>Bảo trì hệ thống:</strong> Đội ngũ giảng dạy tiến hành QA (kiểm tra chạy thử) toàn bộ Golden Repository và Makefile trước mỗi đầu học kỳ.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SLIDE 13: KẾT LUẬN ================= -->
+        <section class="slide" data-notes="Tóm lại, tôi xin trình Hội đồng 4 nội dung chính. Phê duyệt định hướng giảng dạy Front-end; cho phép dùng phương pháp thực hành trực tiếp; thông qua bộ học liệu chuẩn hóa và xin cơ chế linh hoạt điểm B2. Kính mong nhận được sự góp ý và phê duyệt từ quý thầy cô. Xin cảm ơn!">
+            <header class="slide-header">
+                <h2 class="slide-title"><i class="fa-solid fa-gavel"></i> Kết luận & Nội dung xin ý kiến Hội đồng</h2>
+            </header>
+            <div class="slide-content flex flex-col justify-center items-center text-center pb-10">
+                <p class="text-2xl font-medium text-slate-700 mb-8 animate-fade-in">
+                    Kính trình Hội đồng Khoa học và Lãnh đạo Khoa phê duyệt định hướng triển khai:
+                </p>
+                
+                <div class="grid grid-cols-2 gap-6 w-full max-w-5xl text-left animate-fade-in delay-1">
+                    <div class="bg-white border-2 border-phenikaa-teal/30 p-5 rounded-xl shadow-sm flex gap-4 items-center">
+                        <div class="text-3xl text-phenikaa-teal"><i class="fa-solid fa-circle-check"></i></div>
+                        <div class="text-lg font-semibold text-slate-700">Định hướng cốt lõi: Tập trung chuyên sâu vào <strong>Front-end digital IC flow</strong>.</div>
+                    </div>
+                    
+                    <div class="bg-white border-2 border-phenikaa-teal/30 p-5 rounded-xl shadow-sm flex gap-4 items-center">
+                        <div class="text-3xl text-phenikaa-teal"><i class="fa-solid fa-circle-check"></i></div>
+                        <div class="text-lg font-semibold text-slate-700">Phương pháp sư phạm: <strong>Guided laptop practice</strong> và Artifact-based learning.</div>
+                    </div>
+
+                    <div class="bg-white border-2 border-phenikaa-teal/30 p-5 rounded-xl shadow-sm flex gap-4 items-center">
+                        <div class="text-3xl text-phenikaa-teal"><i class="fa-solid fa-circle-check"></i></div>
+                        <div class="text-lg font-semibold text-slate-700">Hệ học liệu: Thông qua cơ chế cung cấp <strong>Golden Repository</strong> và tài liệu hướng dẫn mở.</div>
+                    </div>
+
+                    <div class="bg-amber-50 border-2 border-amber-400 p-5 rounded-xl shadow-sm flex gap-4 items-center relative overflow-hidden">
+                        <div class="absolute right-0 top-0 w-2 h-full bg-amber-400"></div>
+                        <div class="text-3xl text-amber-500"><i class="fa-solid fa-clipboard-question"></i></div>
+                        <div class="text-lg font-semibold text-slate-800">Cơ chế đánh giá: Chuyển <strong>B2 thành Checkpoint</strong> và <strong>KTHP thành Trình bày Project</strong>.</div>
+                    </div>
+                </div>
+
+                <div class="mt-12 text-xl text-phenikaa-blue font-bold animate-fade-in delay-2">
+                    Trân trọng cảm ơn Quý thầy cô đã lắng nghe!
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SLIDE 14: Q&A ================= -->
+        <section class="slide" data-notes="(Slide dự phòng - chỉ bật khi có thành viên Hội đồng đặt câu hỏi). Đây là các phương án trả lời đã được chuẩn bị sẵn nhằm bảo vệ tính học thuật và khả thi của kế hoạch triển khai trước sự phản biện từ Hội đồng chuyên môn.">
+            <header class="slide-header">
+                <h2 class="slide-title"><i class="fa-solid fa-circle-question"></i> Slide Dự phòng: Giải đáp thắc mắc (Q&A)</h2>
+            </header>
+            <div class="slide-content grid-2">
+                
+                <div class="card border-t-4 border-t-phenikaa-teal shadow-sm">
+                    <h3 class="text-lg font-bold text-phenikaa-blue mb-2"><i class="fa-solid fa-q text-phenikaa-teal mr-1"></i> Vì sao không dạy sâu Layout/Physical Design?</h3>
+                    <p class="text-slate-600 text-sm">PD là chuyên ngành sâu, đòi hỏi thư viện PDK bảo mật và License đắt đỏ. Dạy "cưỡi ngựa xem hoa" dễ làm sai lệch tư duy kỹ thuật. Đẩy mạnh Front-end giúp sinh viên chắc logic nền tảng trước khi học layout ở cao học hoặc môn tự chọn.</p>
+                </div>
+
+                <div class="card border-t-4 border-t-phenikaa-teal shadow-sm">
+                    <h3 class="text-lg font-bold text-phenikaa-blue mb-2"><i class="fa-solid fa-q text-phenikaa-teal mr-1"></i> Không có giờ Lab thì triển khai tool thế nào?</h3>
+                    <p class="text-slate-600 text-sm">Cung cấp sẵn Makefile chuẩn hóa đa nền tảng. Lên lớp sinh viên chỉ cần gõ lệnh Make. Thời gian chủ yếu dành để "đọc hiểu" file log, waveform và fix bug RTL thay vì lãng phí thời gian cài đặt môi trường.</p>
+                </div>
+
+                <div class="card border-t-4 border-t-phenikaa-teal shadow-sm">
+                    <h3 class="text-lg font-bold text-phenikaa-blue mb-2"><i class="fa-solid fa-q text-phenikaa-teal mr-1"></i> Open-source tools có đủ tin cậy hàn lâm không?</h3>
+                    <p class="text-slate-600 text-sm">Mục tiêu của môn "Nhập môn" là dạy thuật toán tổng hợp logic (synthesis algorithm) và cách phân tích timing. Công cụ mã nguồn mở như Yosys hoàn toàn đủ độ chính xác về mặt học thuật để mô phỏng chính xác flow thương mại.</p>
+                </div>
+
+                <div class="card border-t-4 border-t-phenikaa-teal shadow-sm">
+                    <h3 class="text-lg font-bold text-phenikaa-blue mb-2"><i class="fa-solid fa-q text-phenikaa-teal mr-1"></i> Mini Project có gây quá tải cho 45 tiết không?</h3>
+                    <p class="text-slate-600 text-sm">Không. Đồ án có tính kế thừa. SV sẽ dùng lại các module cơ bản đã thiết kế từ tuần 1-8 (Ví dụ: ALU, Counter). Việc ghép nối lại thành hệ thống lớn và viết testbench hoàn chỉnh hoàn toàn nằm trong khả năng 90 tiết tự học.</p>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Footer Bản quyền (Hiển thị ở mọi slide trừ Cover) -->
+        <footer class="slide-footer" id="main-footer">
+            <div>&copy; 2026 Khoa Điện-Điện Tử, Trường Kỹ Thuật Phenikaa, Đại Học Phenikaa.</div>
+            <div class="flex items-center gap-4">
+                <span>Giảng viên: ThS. Đinh Văn Nam</span>
+                <span id="slide-counter" class="font-mono bg-white/10 px-2 py-1 rounded">1 / 14</span>
+            </div>
+        </footer>
+
+        <!-- Speaker Notes Panel -->
+        <div id="notes-panel">
+            <div class="flex justify-between items-center mb-2 border-b border-amber-200 pb-2">
+                <span class="font-bold text-amber-700 uppercase tracking-wider text-sm"><i class="fa-solid fa-comment-dots"></i> Speaker Notes</span>
+                <button id="close-notes-btn" class="text-slate-400 hover:text-slate-800"><i class="fa-solid fa-xmark"></i> Phím N</button>
+            </div>
+            <p id="notes-text">Nội dung ghi chú sẽ hiển thị ở đây...</p>
+        </div>
+
+        <!-- Floating Controls -->
+        <div class="controls-overlay">
+            <button id="btn-prev" class="btn-control" title="Slide trước (Mũi tên Trái)"><i class="fa-solid fa-chevron-left"></i></button>
+            <button id="btn-notes" class="btn-control !bg-amber-500 hover:!bg-amber-600" title="Bật/Tắt Ghi chú (Phím N)"><i class="fa-solid fa-comment"></i></button>
+            <button id="btn-next" class="btn-control" title="Slide tiếp theo (Mũi tên Phải/Space)"><i class="fa-solid fa-chevron-right"></i></button>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const slides = document.querySelectorAll('.slide');
+        const counter = document.getElementById('slide-counter');
+        const footer = document.getElementById('main-footer');
+        const notesPanel = document.getElementById('notes-panel');
+        const notesText = document.getElementById('notes-text');
+        
+        let currentSlide = 0;
+        let notesVisible = false;
+
+        // Cập nhật trạng thái hiển thị của Slide
+        function updateSlides() {
+            slides.forEach((slide, index) => {
+                if (index === currentSlide) {
+                    slide.classList.add('active');
+                    // Cập nhật Speaker Notes
+                    const notes = slide.getAttribute('data-notes');
+                    notesText.innerHTML = notes || "<em>Không có ghi chú cho slide này.</em>";
+                } else {
+                    slide.classList.remove('active');
+                }
+            });
+
+            // Cập nhật bộ đếm
+            counter.innerText = `${currentSlide + 1} / ${slides.length}`;
+
+            // Ẩn footer ở Cover Slide (Slide 0) cho đẹp
+            if(currentSlide === 0) {
+                footer.style.display = 'none';
+            } else {
+                footer.style.display = 'flex';
+            }
+        }
+
+        // Chuyển Slide
+        function nextSlide() {
+            if (currentSlide < slides.length - 1) {
+                currentSlide++;
+                updateSlides();
+            }
+        }
+
+        function prevSlide() {
+            if (currentSlide > 0) {
+                currentSlide--;
+                updateSlides();
+            }
+        }
+
+        // Bật/tắt Ghi chú diễn giả
+        function toggleNotes() {
+            notesVisible = !notesVisible;
+            if(notesVisible) {
+                notesPanel.classList.add('show');
+            } else {
+                notesPanel.classList.remove('show');
+            }
+        }
+
+        // Gắn sự kiện nút bấm UI
+        document.getElementById('btn-next').addEventListener('click', nextSlide);
+        document.getElementById('btn-prev').addEventListener('click', prevSlide);
+        document.getElementById('btn-notes').addEventListener('click', toggleNotes);
+        document.getElementById('close-notes-btn').addEventListener('click', toggleNotes);
+
+        // Gắn sự kiện bàn phím
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ') {
+                e.preventDefault();
+                nextSlide();
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                prevSlide();
+            } else if (e.key === 'n' || e.key === 'N') {
+                e.preventDefault();
+                toggleNotes();
+            }
+        });
+
+        // Khởi tạo hiển thị ban đầu
+        updateSlides();
+
+        // Xử lý Responsive Scaling (Thu phóng linh hoạt không vỡ/tràn bố cục)
+        function resizePresentation() {
+            const wrapper = document.getElementById('slide-wrapper');
+            const windowWidth = window.innerWidth;
+            const windowHeight = window.innerHeight;
+            
+            // Tính toán tỷ lệ dựa trên khung logic 1280x720
+            const scaleX = windowWidth / 1280;
+            const scaleY = windowHeight / 720;
+            const scale = Math.min(scaleX, scaleY) * 0.98; // Nhân 0.98 để tạo viền mỏng an toàn
+            
+            wrapper.style.transform = `scale(${scale})`;
+        }
+
+        window.addEventListener('resize', resizePresentation);
+        resizePresentation(); // Căn chỉnh ngay khi load
+    });
+</script>
+
+</body>
+</html>
